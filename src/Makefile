@@ -5,26 +5,30 @@ STD_CFLAGS = -Wall -std=gnu99 -c -g
 UNAME := $(shell uname -m)
 
 # Determine Raspberry Pi version (if 2 or greater)
-RPI_VERSION := $(shell cat /proc/device-tree/model | grep -a -o "Raspberry\sPi\s[0-9]" | grep -o "[0-9]")
+\
+# Read model string (strip NULs to avoid 'binary file' issues)
+RPI_MODEL := $(shell tr -d '\0' </proc/device-tree/model 2>/dev/null)
+# Extract board "version": Pi 2/3/4/5 => 2..5, and map "Zero 2" to 2
+RPI_VERSION := $(shell printf "%s" "$(RPI_MODEL)" | grep -Eo "(Raspberry[[:space:]]Pi[[:space:]][0-9]|Zero[[:space:]]2)" | tail -n1 | grep -Eo "[0-9]")
 
 # Determine the hardware platform and set proper compilation flags
 ifeq ($(UNAME), armv6l)
-	ARCH_CFLAGS = -march=armv6 -O3 -mtune=arm1176jzf-s -mfloat-abi=hard -mfpu=vfp -ffast-math
-	TARGET = 1
+        ARCH_CFLAGS = -march=armv6 -O3 -mtune=arm1176jzf-s -mfloat-abi=hard -mfpu=vfp -ffast-math
+        TARGET = 1
 else ifeq ($(shell expr $(RPI_VERSION) \> 1), 1)
-	ifeq ($(UNAME), armv7l)
-		ARCH_CFLAGS = -march=armv7-a -O3 -mtune=arm1176jzf-s -mfloat-abi=hard -mfpu=vfp -ffast-math
-	else ifeq ($(UNAME), aarch64)
-		ARCH_CFLAGS = -march=armv8-a -O2 -pipe -fstack-protector-strong -fno-plt -ffast-math
-	endif
-	ifeq ($(shell expr $(RPI_VERSION) \>= 4), 1)
-		TARGET = 4
-	else
-		TARGET = 2
-	endif
+        ifeq ($(UNAME), armv7l)
+                ARCH_CFLAGS = -march=armv7-a -O3 -mtune=arm1176jzf-s -mfloat-abi=hard -mfpu=vfp -ffast-math
+        else ifeq ($(UNAME), aarch64)
+                ARCH_CFLAGS = -march=armv8-a -O2 -pipe -fstack-protector-strong -fno-plt -ffast-math
+        endif
+        ifeq ($(shell expr $(RPI_VERSION) \>= 4), 1)
+                TARGET = 4
+        else
+                TARGET = 2
+        endif
 else
-	ARCH_CFLAGS = -O3
-	TARGET = other
+        ARCH_CFLAGS = -O3
+        TARGET = other
 endif
 CFLAGS = $(STD_CFLAGS) $(ARCH_CFLAGS) -DRASPI=$(TARGET)
 
@@ -69,3 +73,4 @@ fm_mpx.o: fm_mpx.c fm_mpx.h
 
 clean:
 	rm -f *.o *_test
+
